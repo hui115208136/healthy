@@ -1,0 +1,1460 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>護理身體評估隨身助手</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans TC -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            teal: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              200: '#99f6e4',
+              600: '#0d9488',
+              700: '#0f766e',
+              800: '#115e59',
+              900: '#134e4a',
+            },
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Smooth custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-teal-100 selection:text-teal-900">
+
+  <!-- 頂部固定導覽列 -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-slate-200 shadow-sm">
+    <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 cursor-pointer" onclick="goHome()">
+        <div class="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <!-- 醫療十字與聽診意象 SVG -->
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-3-3v6m-7 4h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-bold text-slate-900 leading-tight">護理身體評估隨身助手</h1>
+          <p class="text-xs text-slate-500 hidden sm:block">全身系統快速查核・臨床參考・即時交班草稿</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button
+          id="headerBackBtn"
+          onclick="goHome()"
+          class="hidden items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 active:bg-slate-300 text-slate-700 font-medium text-sm transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+          </svg>
+          <span>系統總覽</span>
+        </button>
+
+        <button
+          onclick="openSummaryModal()"
+          class="relative inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-semibold text-sm shadow-sm transition"
+        >
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+          </svg>
+          <span>生成摘要</span>
+          <span id="recordedBadge" class="hidden ml-0.5 px-1.5 py-0.5 text-xs font-bold bg-white text-teal-700 rounded-full">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 pt-5 pb-28">
+
+    <!-- ==================== 視圖 1：首頁系統總覽與全域搜尋 ==================== -->
+    <section id="homeView" class="space-y-5">
+      <!-- 即時關鍵字搜尋框 -->
+      <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80">
+        <label for="searchInput" class="block text-xs font-semibold text-slate-500 uppercase tracking-wider mb-2">
+          快速定位系統或評估項目（無進度壓力・隨時點開即查）
+        </label>
+        <div class="relative flex items-center">
+          <svg class="w-5 h-5 text-slate-400 absolute left-3.5 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />
+          </svg>
+          <input
+            id="searchInput"
+            type="text"
+            placeholder="輸入關鍵字，例如：肺音、GCS、水腫、腸蠕動、血壓、肌力..."
+            oninput="handleSearch(this.value)"
+            class="w-full pl-11 pr-20 py-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-900 placeholder-slate-400 text-base focus:outline-none focus:bg-white focus:border-teal-600 focus:ring-2 focus:ring-teal-600/20 transition"
+          />
+          <button
+            id="clearSearchBtn"
+            onclick="clearSearch()"
+            class="hidden absolute right-2.5 px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-200 hover:bg-slate-300 text-slate-700 transition"
+          >
+            清除
+          </button>
+        </div>
+        <!-- 常用快速關鍵字標籤 -->
+        <div class="flex flex-wrap items-center gap-1.5 mt-3">
+          <span class="text-xs text-slate-400 mr-1">常查：</span>
+          <button onclick="quickSearch('肺音')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">肺音</button>
+          <button onclick="quickSearch('GCS')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">GCS</button>
+          <button onclick="quickSearch('水腫')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">水腫</button>
+          <button onclick="quickSearch('腸蠕動')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">腸蠕動</button>
+          <button onclick="quickSearch('瞳孔')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">瞳孔</button>
+          <button onclick="quickSearch('肌力')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">肌力</button>
+          <button onclick="quickSearch('壓傷')" class="px-2.5 py-1 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-800 text-xs font-medium transition">壓傷</button>
+        </div>
+      </div>
+
+      <!-- 搜尋結果區塊（僅在輸入搜尋關鍵字時顯示） -->
+      <div id="searchResultsContainer" class="hidden space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 id="searchResultTitle" class="text-base font-bold text-slate-800">搜尋結果</h2>
+          <button onclick="clearSearch()" class="text-sm text-teal-700 font-medium hover:underline">顯示全部 11 大系統</button>
+        </div>
+        <div id="searchResultsList" class="space-y-3"></div>
+      </div>
+
+      <!-- 11 大系統網格 -->
+      <div id="systemsGridContainer" class="space-y-3">
+        <div class="flex items-center justify-between px-0.5">
+          <h2 class="text-base font-bold text-slate-800">全身系統評估分類（11 大系統）</h2>
+          <span class="text-xs text-slate-500">點擊任一系統進入評估</span>
+        </div>
+        <div id="systemsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <!-- 由 JS 動態渲染 11 大系統卡片 -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 視圖 2：單一系統評估詳情頁 ==================== -->
+    <section id="detailView" class="hidden space-y-4">
+      <!-- 返回與系統切換列 -->
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button
+          onclick="goHome()"
+          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 active:bg-slate-100 text-slate-700 font-semibold text-sm border border-slate-200 shadow-sm transition"
+        >
+          <svg class="w-4 h-4 text-teal-600" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+          </svg>
+          <span>返回系統總覽</span>
+        </button>
+
+        <!-- 快速切換上一個／下一個系統 -->
+        <div class="flex items-center gap-2">
+          <button
+            id="prevSystemBtn"
+            onclick="navigateSystem(-1)"
+            class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium border border-slate-200 transition"
+          >
+            ← 上一系統
+          </button>
+          <button
+            id="nextSystemBtn"
+            onclick="navigateSystem(1)"
+            class="px-3 py-2 rounded-xl bg-white hover:bg-slate-50 text-slate-600 text-xs font-medium border border-slate-200 transition"
+          >
+            下一系統 →
+          </button>
+        </div>
+      </div>
+
+      <!-- 系統標題與核心評估手法順序提醒 -->
+      <div class="bg-white rounded-2xl p-5 border border-slate-200 shadow-sm space-y-3">
+        <div class="flex items-start gap-3.5">
+          <div id="detailSystemIcon" class="w-12 h-12 rounded-2xl bg-teal-50 text-teal-700 flex items-center justify-center shrink-0"></div>
+          <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="detailSystemNumber" class="px-2.5 py-0.5 rounded-md bg-teal-600 text-white text-xs font-bold">系統 1</span>
+              <h2 id="detailSystemTitle" class="text-xl sm:text-2xl font-bold text-slate-900">系統名稱</h2>
+            </div>
+            <p id="detailSystemSubtitle" class="text-sm text-slate-500 mt-1">系統核心說明</p>
+          </div>
+        </div>
+
+        <!-- 評估手法順序醒目提醒條 -->
+        <div id="orderAlertBox" class="rounded-xl p-3.5 bg-teal-50/90 border border-teal-200 flex items-start gap-2.5">
+          <svg class="w-5 h-5 text-teal-700 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          <div>
+            <span class="text-xs font-bold text-teal-800 uppercase tracking-wide block">核心評估手法順序提醒</span>
+            <p id="detailOrderText" class="text-sm font-semibold text-teal-950 mt-0.5"></p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 該系統必執行評估項目卡片清單 -->
+      <div id="detailItemsList" class="space-y-3.5">
+        <!-- 由 JS 動態渲染項目卡片 -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 底部免責聲明與懸浮快速工具列 -->
+  <footer class="bg-slate-100 border-t border-slate-200 py-5 px-4 mb-16 sm:mb-0">
+    <div class="max-w-5xl mx-auto text-center space-y-1">
+      <p class="text-xs font-medium text-slate-600">
+        僅供護理教學與臨床評估輔助查核使用，不儲存任何病患個資
+      </p>
+      <p class="text-[11px] text-slate-400">
+        所有評估紀錄僅暫存於本次瀏覽器畫面中，重新整理或清除即刻清空，不具醫療診斷效力。
+      </p>
+    </div>
+  </footer>
+
+  <!-- 底部懸浮快速操作列（手機與平板單手操作友善） -->
+  <div class="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur border-t border-slate-200 px-4 py-2.5 shadow-lg sm:hidden">
+    <div class="max-w-5xl mx-auto flex items-center gap-2.5">
+      <button
+        onclick="goHome()"
+        class="flex-1 py-2.5 px-3 rounded-xl bg-slate-100 active:bg-slate-200 text-slate-700 font-semibold text-sm flex items-center justify-center gap-1.5"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+        <span>11大系統</span>
+      </button>
+      <button
+        onclick="openSummaryModal()"
+        class="flex-[2] py-2.5 px-4 rounded-xl bg-teal-600 active:bg-teal-700 text-white font-semibold text-sm shadow-sm flex items-center justify-center gap-2"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <span>生成評估摘要</span>
+        <span id="mobileRecordedBadge" class="hidden px-2 py-0.5 text-xs font-bold bg-white text-teal-700 rounded-full">0</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== 摘要彈出視窗（護理紀錄 / SBAR 交班草稿） ==================== -->
+  <div
+    id="summaryModal"
+    class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4"
+    onclick="handleModalBackdropClick(event)"
+  >
+    <div class="bg-white w-full sm:max-w-2xl rounded-t-3xl sm:rounded-2xl shadow-2xl border border-slate-200 max-h-[90vh] flex flex-col overflow-hidden">
+      <!-- Modal 標題 -->
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-lg font-bold text-slate-900">評估摘要（護理紀錄 / SBAR 交班草稿）</h3>
+          <p class="text-xs text-slate-500 mt-0.5">僅彙整已點選「正常」或「異常」的項目，未點選項目自動略過</p>
+        </div>
+        <button
+          onclick="closeSummaryModal()"
+          class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition"
+          aria-label="關閉"
+        >
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- 格式切換 Tabs -->
+      <div class="px-5 pt-3 bg-slate-50 border-b border-slate-200 flex gap-2">
+        <button
+          id="tabSystemNote"
+          onclick="switchSummaryFormat('system')"
+          class="px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-teal-600 text-teal-700 bg-white transition"
+        >
+          依身體系統條列（護理紀錄）
+        </button>
+        <button
+          id="tabSbarNote"
+          onclick="switchSummaryFormat('sbar')"
+          class="px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition"
+        >
+          SBAR 交班格式草稿
+        </button>
+      </div>
+
+      <!-- 摘要文字內容區 -->
+      <div class="p-5 overflow-y-auto flex-1 space-y-3">
+        <textarea
+          id="summaryTextarea"
+          rows="12"
+          class="w-full p-4 rounded-xl bg-slate-50 border border-slate-200 text-slate-800 text-sm leading-relaxed font-mono focus:outline-none focus:bg-white focus:border-teal-600"
+          placeholder="尚未勾選任何評估項目..."
+        ></textarea>
+        <p class="text-xs text-slate-400">
+          提示：可直接於上方文字框微調數值（如 T/P/R/BP、GCS 分數），再點擊下方一鍵複製。
+        </p>
+      </div>
+
+      <!-- Modal 底部按鈕列 -->
+      <div class="px-5 py-4 bg-slate-50 border-t border-slate-200 flex flex-wrap items-center justify-between gap-2.5">
+        <button
+          onclick="askClearAll()"
+          class="px-4 py-2.5 rounded-xl bg-white hover:bg-rose-50 text-rose-600 border border-rose-200 font-semibold text-sm transition"
+        >
+          清除重來
+        </button>
+
+        <div class="flex items-center gap-2.5 ml-auto">
+          <button
+            onclick="closeSummaryModal()"
+            class="px-4 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold text-sm transition"
+          >
+            繼續評估
+          </button>
+          <button
+            onclick="copySummaryText()"
+            class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 active:bg-teal-800 text-white font-semibold text-sm shadow-sm flex items-center gap-1.5 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3" />
+            </svg>
+            <span>一鍵複製草稿</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 內嵌二次確認清除列（取代 confirm()） -->
+      <div id="confirmClearBar" class="hidden px-5 py-3 bg-rose-50 border-t border-rose-200 flex items-center justify-between gap-3">
+        <span class="text-sm font-medium text-rose-800">確定要清空目前所有已點選的評估紀錄嗎？</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="cancelClearAll()" class="px-3 py-1.5 rounded-lg bg-white text-slate-700 text-xs font-semibold border border-slate-200">取消</button>
+          <button onclick="confirmClearAll()" class="px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold">確定清除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 輕量浮動提示 Toast（取代 alert()） -->
+  <div
+    id="toastMessage"
+    class="fixed top-16 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-opacity duration-200"
+  >
+    <div class="px-4 py-2.5 rounded-xl bg-slate-900/95 text-white text-sm font-medium shadow-lg flex items-center gap-2">
+      <svg class="w-4 h-4 text-teal-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+      </svg>
+      <span id="toastText">已複製到剪貼簿</span>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * 11 大全身系統身體評估完整資料庫
+     * 包含手法順序提醒、必查項目、手法標籤、執行重點與正常值小抄、一鍵正常描述、異常細項選項
+     */
+    const ASSESSMENT_SYSTEMS = [
+      {
+        id: 'general',
+        number: 1,
+        title: '一般狀態與生命徵象',
+        subtitle: '意識外觀、生命徵象（TPR/BP）、血氧與疼痛評估',
+        orderNote: '視診觀察整體外觀 → 儀器測量生命徵象（T、P、R、BP、SpO₂）→ 詢問疼痛指數',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>`,
+        items: [
+          {
+            id: 'gen_appearance',
+            title: '整體外觀與意識態度',
+            methods: ['視診'],
+            tip: '觀察病患表情、姿勢、營養衛生狀態、是否顯露急性病容（Acute ill-looking）或呼吸窘迫。',
+            normalRef: '正常值：意識清醒、表情自然、營養與衛生適中、無急性病容。',
+            normalText: '意識清醒，表情自然，體態營養適中，無明顯急性不適外觀。',
+            abnormalOptions: ['急性病容（Acute ill-looking）', '倦怠嗜睡', '焦躁不安', '營養不良／消瘦', '衛生狀況差']
+          },
+          {
+            id: 'gen_vitals',
+            title: '基礎生命徵象（T / P / R / BP）',
+            methods: ['視診', '觸診', '儀器測量'],
+            tip: '測量前確認病患休息 5–10 分鐘；注意脈搏節律是否規則、雙手血壓差異。',
+            normalRef: '成人正常值：T 36.0–37.5°C｜P 60–100 次/分｜R 12–20 次/分｜BP < 120/80 mmHg（臨床常以 <140/90 為基準）。',
+            normalText: '生命徵象穩定，體溫、脈搏、呼吸與血壓均於正常範圍內。',
+            abnormalOptions: ['發燒（T > 38.0°C）', '低體溫（T < 36.0°C）', '心搏過速（> 100 次/分）', '心搏過緩（< 60 次/分）', '呼吸急促（> 20 次/分）', '高血壓', '低血壓（SBP < 90 mmHg）']
+          },
+          {
+            id: 'gen_spo2_pain',
+            title: '血氧飽和度（SpO₂）與疼痛指數',
+            methods: ['儀器測量', '問診'],
+            tip: '血氧夾避開塗指甲油、冰冷或水腫肢體；疼痛以 NRS（0–10分）或無法表達者用 FLACC/CPOT 評估。',
+            normalRef: '正常值：室內空氣下 SpO₂ ≥ 95%（COPD 病人依醫囑目標多為 88–92%）；疼痛指數 0 分。',
+            normalText: 'Room air 下 SpO₂ ≥ 95%，主訴無疼痛（NRS 0 分）。',
+            abnormalOptions: ['低血氧（SpO₂ < 95%）', '需氧氣治療支持', '輕度疼痛（NRS 1–3 分）', '中度疼痛（NRS 4–6 分）', '重度疼痛（NRS 7–10 分）']
+          }
+        ]
+      },
+      {
+        id: 'skin',
+        number: 2,
+        title: '皮膚、毛髮與指甲',
+        subtitle: '膚色溫濕度、皮膚彈性、水腫分級、壓傷與管路穿刺處',
+        orderNote: '全身由上而下視診膚色與病灶 → 手背觸診溫度、指腹測試彈性與水腫 → 檢視骨突處與靜脈留置針',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 11.5V14m0-2.5v-6a1.5 1.5 0 113 0m-3 6a1.5 1.5 0 00-3 0v2a7.5 7.5 0 0015 0v-5a1.5 1.5 0 00-3 0m-6-3V11m0-5.5v-1a1.5 1.5 0 013 0v1m0 0V11m0-5.5a1.5 1.5 0 013 0v3m0 0V11"/></svg>`,
+        items: [
+          {
+            id: 'skin_color_temp',
+            title: '膚色、溫度與濕度',
+            methods: ['視診', '觸診'],
+            tip: '手背感覺皮膚溫度；觀察結膜、甲床與口腔黏膜辨識蒼白或發紺；鞏膜辨識黃疸。',
+            normalRef: '正常值：膚色均勻紅潤、溫暖乾燥、無異常出汗或蒼白發紺。',
+            normalText: '皮膚外觀完整、色澤均勻紅潤，觸診溫暖乾燥。',
+            abnormalOptions: ['蒼白（Pale）', '發紺（Cyanosis）', '黃疸（Jaundice）', '潮紅發熱', '濕冷盜汗（Diaphoresis）', '皮膚乾燥脫屑']
+          },
+          {
+            id: 'skin_turgor_edema',
+            title: '皮膚彈性（Turgor）與凹陷性水腫',
+            methods: ['觸診'],
+            tip: '輕捏鎖骨下方皮膚評估彈性回彈速度；按壓脛骨前側或內踝 5 秒評估凹陷深度（1+ 至 4+）。',
+            normalRef: '正常值：皮膚彈性佳（< 2 秒回彈）；無凹陷性水腫（0+）。水腫分級：1+(2mm)、2+(4mm)、3+(6mm)、4+(8mm)。',
+            normalText: '皮膚彈性佳（回彈 < 2 秒），雙下肢無凹陷性水腫。',
+            abnormalOptions: ['皮膚彈性差（脫水徵象）', '1+ 輕微水腫（2mm）', '2+ 中度水腫（4mm）', '3+ 明顯水腫（6mm）', '4+ 嚴重水腫（8mm）']
+          },
+          {
+            id: 'skin_wound_iv',
+            title: '傷口、壓傷（骨突處）與靜脈管路部位',
+            methods: ['視診', '觸診'],
+            tip: '重點翻身檢視薦尾骨、足跟、大轉子等骨突處；觀察周邊靜脈留置針（PIV）有無紅腫熱痛或滲漏。',
+            normalRef: '正常值：全身皮膚完整無壓傷；靜脈留置針敷料乾燥固定、穿刺處無紅腫壓痛。',
+            normalText: '骨突處皮膚完整無壓傷；靜脈留置針處無紅腫熱痛及滲漏。',
+            abnormalOptions: ['第 1 期壓傷（不可壓白紅斑）', '第 2 期壓傷（部分皮層缺損）', '第 3/4 期或深層組織損傷', '手術／外傷傷口有滲液紅腫', '靜脈炎（紅腫／條索感）', '靜脈滲漏（Infiltration）']
+          },
+          {
+            id: 'skin_nails',
+            title: '指甲形狀與毛髮分布',
+            methods: ['視診', '觸診'],
+            tip: '觀察指甲床角度（正常約 160°），若角度 ≥ 180° 為杵狀指，常見於慢性缺氧或心肺疾病。',
+            normalRef: '正常值：指甲粉紅平滑、甲床角度約 160°、無杵狀指或匙狀甲。',
+            normalText: '指甲粉紅平滑，無杵狀指，毛髮分布均勻。',
+            abnormalOptions: ['杵狀指（Clubbing）', '甲床蒼白／發紺', '指甲脆裂變形', '下肢毛髮稀疏（周邊動脈缺血徵象）']
+          }
+        ]
+      },
+      {
+        id: 'heent',
+        number: 3,
+        title: '頭頸部與五官',
+        subtitle: '頭顱對稱、瞳孔對光反射、耳鼻口腔黏膜、氣管與頸靜脈',
+        orderNote: '頭部與五官由上而下視診／觸診 → 測試瞳孔反射與吞嚥 → 頸部觸診氣管、甲狀腺與淋巴結',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`,
+        items: [
+          {
+            id: 'heent_eye_pupil',
+            title: '眼睛外觀與瞳孔對光反射（PERRLA）',
+            methods: ['視診', '光照測試'],
+            tip: '暗室或遮光下以筆燈由外側向內照射瞳孔，觀察直接與交感性收縮反應及瞳孔直徑（mm）。',
+            normalRef: '正常值：雙側瞳孔等大圓形（2–4 mm），對光直接及交感收縮反應靈敏（PERRLA），結膜粉紅、鞏膜白。',
+            normalText: '雙側瞳孔等大圓形（約 3mm），對光反射靈敏（PERRLA），結膜粉紅無黃疸。',
+            abnormalOptions: ['瞳孔不等大（Anisocoria）', '瞳孔放大（> 5 mm）', '瞳孔縮小（< 2 mm）', '對光反射遲鈍或消失', '結膜蒼白', '鞏膜黃疸']
+          },
+          {
+            id: 'heent_ear_nose_mouth',
+            title: '耳、鼻、口腔黏膜與吞嚥功能',
+            methods: ['視診', '功能測試'],
+            tip: '檢視口腔黏膜濕潤度、舌苔、假牙或氣管內管／鼻胃管固定刻度與鼻翼受壓情形；評估飲水或吞口水有無嗆咳。',
+            normalRef: '正常值：口腔黏膜粉紅濕潤完整、無潰瘍或鵝口瘡、吞嚥順暢無嗆咳、管路固定妥當。',
+            normalText: '口腔黏膜粉紅濕潤完整，無潰瘍，吞嚥功能正常無嗆咳。',
+            abnormalOptions: ['口腔黏膜乾燥脫水', '口腔潰瘍／白斑（念珠菌）', '吞嚥困難／易嗆咳', '鼻翼／嘴角管路壓傷', '鼻腔分泌物／出血', '聽力減退']
+          },
+          {
+            id: 'heent_neck',
+            title: '頸部：氣管位置、頸靜脈怒張（JVD）與淋巴結',
+            methods: ['視診', '觸診'],
+            tip: '床頭抬高 30–45° 觀察頸靜脈搏動高度（超過胸骨角 3–4 cm 為 JVD）；指腹確認氣管是否位於胸骨上切跡正中。',
+            normalRef: '正常值：氣管居中無偏移、45° 仰臥無頸靜脈怒張、頸部無腫大壓痛淋巴結、甲狀腺無腫大。',
+            normalText: '氣管居中無偏移，無頸靜脈怒張（JVD），頸部淋巴結及甲狀腺無腫大。',
+            abnormalOptions: ['氣管偏移（左側／右側）', '頸靜脈怒張（JVD，體液過負荷警訊）', '頸部淋巴結腫大／壓痛', '甲狀腺腫大']
+          }
+        ]
+      },
+      {
+        id: 'respiratory',
+        number: 4,
+        title: '呼吸系統（胸肺）',
+        subtitle: '呼吸型態、胸廓擴張、肺音聽診（囉音／喘鳴音）與痰液性狀',
+        orderNote: '標準順序：視診（呼吸型態與對稱）→ 觸診（胸廓擴張與壓痛）→ 叩診 → 聽診（雙側上中下肺葉對稱比較）',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v6m0 0c-2.5 0-5 1.5-6 4.5S5 20 8 20h2.5a1.5 1.5 0 001.5-1.5V10zm0 0c2.5 0 5 1.5 6 4.5S19 20 16 20h-2.5A1.5 1.5 0 0112 18.5V10z"/></svg>`,
+        items: [
+          {
+            id: 'resp_pattern',
+            title: '呼吸型態、胸廓對稱性與呼吸作功',
+            methods: ['視診', '觸診'],
+            tip: '觀察吸氣時胸廓是否雙側對稱擴張，有無使用胸鎖乳突肌、肋間肌凹陷（Retraction）或鼻翼煽動。',
+            normalRef: '正常值：呼吸平順規則（12–20 次/分）、雙側胸廓擴張對稱、未使用呼吸輔助肌。',
+            normalText: '呼吸平順規則，雙側胸廓擴張對稱，無使用呼吸輔助肌。',
+            abnormalOptions: ['使用呼吸輔助肌／肋間凹陷', '鼻翼煽動／端坐呼吸', '雙側胸廓擴張不對稱', '陳施氏呼吸（Cheyne-Stokes）', '庫斯莫爾呼吸（Kussmaul）']
+          },
+          {
+            id: 'resp_breath_sounds',
+            title: '雙側肺音聽診（Breath Sounds）',
+            methods: ['聽診'],
+            tip: '請病患張口深呼吸，聽診器膜面由肺尖至肺底「左右對稱比較」，前胸至少 6 點、後背至少 8 點。',
+            normalRef: '正常值：雙側肺野聽診為清晰肺泡音（Vesicular），無附加異常呼吸音。',
+            normalText: '雙側肺音清晰（Clear），無囉音或喘鳴音等附加音。',
+            abnormalOptions: ['濕囉音／爆裂音（Crackles / Rales）', '喘鳴音（Wheezing，呼氣高音調）', '乾囉音／鼾音（Rhonchi，痰液阻塞）', '哮鳴音（Stridor，上呼吸道阻塞警訊）', '呼吸音減弱或消失（單側／雙側）']
+          },
+          {
+            id: 'resp_cough_sputum',
+            title: '咳嗽能力與痰液性狀',
+            methods: ['視診', '問診'],
+            tip: '評估病患自咳清除痰液力道，並紀錄痰液顏色（白黏、黃綠膿痰、粉紅泡沫、血絲）、量與黏稠度。',
+            normalRef: '正常值：咳嗽反射有效、無痰或僅少量白色透明黏液痰。',
+            normalText: '咳嗽功能有效，無明顯痰液或僅少量透明白痰。',
+            abnormalOptions: ['咳嗽無力／痰液不易咳出', '黃綠色濃稠痰（感染徵象）', '粉紅色泡沫痰（肺水腫警訊）', '痰中帶血／咳血（Hemoptysis）', '大量黏稠分泌物需抽痰']
+          }
+        ]
+      },
+      {
+        id: 'cardiovascular',
+        number: 5,
+        title: '心血管系統',
+        subtitle: '心音聽診、心尖脈、周邊動脈搏動與末梢灌流（CRT）',
+        orderNote: '標準順序：視診（心前區搏動）→ 觸診（心尖脈與周邊動脈）→ 聽診（主動脈瓣→肺動脈瓣→三尖瓣→二尖瓣區）',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`,
+        items: [
+          {
+            id: 'cv_heart_sounds',
+            title: '心音聽診與心律（Apical Pulse）',
+            methods: ['視診', '觸診', '聽診'],
+            tip: '心尖脈（PMI）位於左鎖骨中線第 5 肋間；聽診 S1（心尖區最響）、S2（心底區最響），留意有無 S3/S4 或雜音。',
+            normalRef: '正常值：心律規則（60–100 次/分），S1、S2 心音清晰，無心雜音（Murmur）或奔馬律。',
+            normalText: '心律規則，S1、S2 心音清晰，無心雜音。',
+            abnormalOptions: ['心律不整（Irregular）', '心雜音（Heart Murmur）', '聽見 S3 奔馬律（心衰竭徵象）', '心音遙遠低沉', '脈搏短絀（Pulse deficit）']
+          },
+          {
+            id: 'cv_peripheral_pulses',
+            title: '周邊動脈搏動強度與對稱性',
+            methods: ['觸診'],
+            tip: '雙側對稱觸診橈動脈（Radial）、足背動脈（Dorsalis pedis）與脛後動脈（Posterior tibial）。強度分級：0 消失、1+ 減弱、2+ 正常、3+ 洪大。',
+            normalRef: '正常值：雙側橈動脈、足背動脈搏動對稱且強度 2+。',
+            normalText: '雙側橈動脈與足背動脈搏動對稱，強度 2+。',
+            abnormalOptions: ['足背動脈減弱（1+）', '足背動脈摸不到（0，需用都卜勒確認）', '雙側脈搏不對稱', '洪大脈（3+）']
+          },
+          {
+            id: 'cv_perfusion',
+            title: '末梢灌流與微血管充填時間（CRT）',
+            methods: ['視診', '觸診'],
+            tip: '按壓指（趾）甲床至變白後放開，計算顏色恢復粉紅所需秒數，並觸摸四肢末梢溫度。',
+            normalRef: '正常值：CRT < 2 秒，四肢末梢溫暖紅潤。',
+            normalText: '四肢末梢溫暖紅潤，微血管充填時間（CRT）< 2 秒。',
+            abnormalOptions: ['CRT 延長（> 2 秒，周邊灌流不足）', '四肢末梢冰冷', '末梢發紺或大理石斑紋']
+          }
+        ]
+      },
+      {
+        id: 'abdomen',
+        number: 6,
+        title: '腹部與腸胃系統',
+        subtitle: '腹部外觀、四象限腸蠕動音、叩診、觸診軟硬度與排便進食',
+        orderNote: '⚠️ 務必遵守：視診 → 聽診 → 叩診 → 觸診（必須先聽診再觸診，避免按壓刺激造成假性腸蠕動增加！）',
+        isCriticalOrder: true,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/></svg>`,
+        items: [
+          {
+            id: 'abd_inspection',
+            title: '腹部外觀、對稱性、疤痕與造口',
+            methods: ['視診'],
+            tip: '平躺屈膝放鬆腹肌，由側面平視腹部輪廓（平坦、舟狀、圓隆、膨隆），檢視有無手術傷口、腹水靜脈曲張或腸造口顏色。',
+            normalRef: '正常值：腹部平坦對稱、皮膚無異常隆起或靜脈曲張；若有造口則呈粉紅濕潤。',
+            normalText: '腹部平坦對稱，無異常膨隆或靜脈曲張。',
+            abnormalOptions: ['腹部膨隆／腹脹（Distension）', '腹部舟狀凹陷', '可見腸型或蠕動波（腸阻塞警訊）', '造口顏色暗紫／蒼白缺血']
+          },
+          {
+            id: 'abd_auscultation',
+            title: '腸蠕動音聽診（四象限）',
+            methods: ['聽診（第 2 步）'],
+            tip: '先於觸診前進行！從右下象限（RLQ，迴盲瓣處）開始順時針聽診四象限。聽滿 5 分鐘無聲才可判定腸音消失。',
+            normalRef: '正常值：腸蠕動音規則活躍，約 5–30 次/分（每 2–12 秒聽見咕嚕聲）。',
+            normalText: '四象限腸蠕動音正常活躍（約 5–30 次/分）。',
+            abnormalOptions: ['腸蠕動音過快／亢進（> 30 次/分，腹瀉或早期腸阻塞）', '腸蠕動音減弱（Hypoactive，< 5 次/分）', '腸蠕動音消失（Absent，麻痺性腸阻塞警訊）']
+          },
+          {
+            id: 'abd_percussion_palpation',
+            title: '腹部叩診與觸診（軟硬度、壓痛、反彈痛）',
+            methods: ['叩診（第 3 步）', '觸診（第 4 步）'],
+            tip: '先輕觸診（下壓 1–2 cm）再深觸診，最後才觸診病患主訴疼痛象限；觀察臉部表情與有無腹肌僵硬（Guarding）或反彈痛（Rebound tenderness）。',
+            normalRef: '正常值：叩診以鼓音（Tympany）為主；觸診腹部柔軟（Soft）、無壓痛、無反彈痛或腫塊。',
+            normalText: '觸診腹部柔軟，無壓痛、反彈痛或異常腫塊。',
+            abnormalOptions: ['腹部緊繃膨脹', '局部壓痛（Tenderness）', '反彈痛陽性（腹膜炎警訊）', '腹肌僵硬防衛（Guarding）', '觸及異常腫塊']
+          },
+          {
+            id: 'abd_intake_bowel',
+            title: '進食／管灌耐受性與排便情形',
+            methods: ['問診', '視診'],
+            tip: '確認最後一次排便時間、糞便性狀（Bristol 分型）、有無噁心嘔吐；鼻胃管灌食者確認反抽消化量與顏色。',
+            normalRef: '正常值：進食或管灌消化良好無噁心嘔吐，排便規律成形（黃褐色）。',
+            normalText: '進食／消化良好無噁心嘔吐，排便正常。',
+            abnormalOptions: ['噁心／嘔吐', '管灌反抽量多（> 100–150 mL）或呈咖啡色', '便秘（超過 3 天未解便）', '腹瀉／水便', '解黑便（Melena）或血便']
+          }
+        ]
+      },
+      {
+        id: 'genitourinary',
+        number: 7,
+        title: '泌尿與生殖系統',
+        subtitle: '排尿型態、每小時尿量、尿液外觀、導尿管通暢度與膀胱脹滿感',
+        orderNote: '視診尿液性狀與管路固定 → 恥骨上叩診／觸診膀胱高度 → 必要時輕敲肋脊角評估腎區疼痛',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"/></svg>`,
+        items: [
+          {
+            id: 'gu_urine_output',
+            title: '排尿型態、尿量與尿液外觀',
+            methods: ['視診', '問診'],
+            tip: '計算成人每小時尿量（至少 ≥ 30 mL/hr 或 ≥ 0.5 mL/kg/hr）；觀察尿色、清澈度、沉澱物或異味。',
+            normalRef: '正常值：自解順暢無頻尿解尿痛，成人尿量 ≥ 30 mL/hr，尿液呈淡黃色清澈。',
+            normalText: '排尿順暢，尿量充足（≥ 30 mL/hr），尿液淡黃色清澈。',
+            abnormalOptions: ['少尿（< 30 mL/hr 或 < 400 mL/day）', '無尿（< 100 mL/day）', '血尿（Hematuria）', '尿液混濁／大量沉澱物（感染徵象）', '頻尿／解尿灼熱疼痛']
+          },
+          {
+            id: 'gu_bladder_catheter',
+            title: '膀胱脹滿感與導尿管（Foley）照護',
+            methods: ['視診', '叩診', '觸診'],
+            tip: '排尿後觸診恥骨上方有無圓球狀脹滿或壓痛；有留置導尿管者確認管路無折曲、集尿袋低於膀胱水平且未觸地。',
+            normalRef: '正常值：恥骨上無膀胱脹滿感；導尿管固定妥當、引流通暢、尿道口清潔無分泌物。',
+            normalText: '恥骨上無膀胱脹滿壓痛；（若有導尿管則引流通暢、固定妥當）。',
+            abnormalOptions: ['恥骨上膀胱脹滿（尿瀦留）', '導尿管引流不順／疑似阻塞', '尿道口紅腫或有膿性分泌物', '肋脊角敲痛（CVA tenderness）']
+          }
+        ]
+      },
+      {
+        id: 'musculoskeletal',
+        number: 8,
+        title: '肌肉骨骼系統',
+        subtitle: '四肢肌力分級（0–5分）、關節活動度（ROM）、步態與骨骼對稱性',
+        orderNote: '視診姿勢步態與關節外觀 → 觸診肌肉張力與關節壓痛 → 主動／被動關節活動與阻力肌力測試',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`,
+        items: [
+          {
+            id: 'msk_muscle_power',
+            title: '四肢肌力分級（Muscle Power 0–5 分）',
+            methods: ['功能測試', '觸診'],
+            tip: '雙側同時施予阻力比較對稱性（握力、抬臂、屈膝、足背屈）。5分：全阻力正常；4分：可抗部分阻力；3分：僅抗重力；2分：平行移動；1分：肌肉微動；0分：無收縮。',
+            normalRef: '正常值：四肢肌力對稱且均為 5 分（可抗完全阻力）。',
+            normalText: '四肢肌力對稱，雙上肢與雙下肢肌力均為 5 分。',
+            abnormalOptions: ['左側肢體無力（肌力 ≤ 3 分）', '右側肢體無力（肌力 ≤ 3 分）', '雙下肢無力（肌力 ≤ 3 分）', '輕度肌力減退（4 分，可抗部分阻力）', '完全癱瘓（0–1 分）']
+          },
+          {
+            id: 'msk_rom_gait',
+            title: '關節活動度（ROM）、外觀與步態平衡',
+            methods: ['視診', '觸診', '活動測試'],
+            tip: '觀察肩、肘、腕、髖、膝、踝關節有無紅腫熱痛、變形或活動受限；可下床者觀察站立與行走步態是否穩健。',
+            normalRef: '正常值：各關節無紅腫變形、主動關節活動度完整、步態平穩協調。',
+            normalText: '四肢關節外觀無紅腫變形，主動關節活動度（ROM）完整，步態平穩。',
+            abnormalOptions: ['關節紅腫熱痛', '關節僵硬／攣縮（ROM 受限）', '步態不穩／需輔具支撐', '臥床無法下床評估步態', '肢體變形／石膏或牽引固定中']
+          }
+        ]
+      },
+      {
+        id: 'neurological',
+        number: 9,
+        title: '神經系統',
+        subtitle: '人時地定向感、格拉斯哥昏迷指數（GCS）、顱神經與感覺協調',
+        orderNote: '問診意識與定向感 → 評估 GCS（E/V/M）→ 顱神經與四肢感覺、協調平衡測試',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>`,
+        items: [
+          {
+            id: 'neuro_gcs_orientation',
+            title: '意識狀態、定向感與 GCS 昏迷指數',
+            methods: ['問診', '刺激反應測試'],
+            tip: '詢問姓名（人）、現在幾點／幾年幾月（時）、目前在哪裡（地）；評估睜眼（E1–4）、語言（V1–5，氣切/插管記為 VE/VT）、運動（M1–6，取最佳側）。',
+            normalRef: '正常值：意識清醒（Alert），人、時、地定向感完整；GCS 滿分 E4V5M6（15 分）。',
+            normalText: '意識清醒，人、時、地定向感完整，GCS E4V5M6（15 分）。',
+            abnormalOptions: ['嗜睡（Drowsy / Lethargic）', '木僵（Stupor，需痛刺激才醒）', '昏迷（Coma）', '人／時／地定向感混亂（譫妄警訊）', 'GCS 較前次下降 ≥ 2 分（急性警訊）']
+          },
+          {
+            id: 'neuro_cranial_speech',
+            title: '語言表達與基礎顱神經篩檢（FAST 警訊）',
+            methods: ['視診', '功能測試'],
+            tip: '觀察說話是否清晰流利、微笑時嘴角是否對稱、雙眼追蹤手指移動是否順暢、伸舌是否居中（快速篩檢中風 FAST 徵象）。',
+            normalRef: '正常值：言語清晰流利、顏面表情對稱、眼球運動正常、無口齒不清或嘴角歪斜。',
+            normalText: '言語表達清晰流利，顏面表情對稱，眼球運動正常。',
+            abnormalOptions: ['口齒不清（Dysarthria）', '失語症（Aphasia，表達或理解困難）', '單側嘴角歪斜／眼瞼下垂', '眼球運動受限／複視']
+          },
+          {
+            id: 'neuro_sensory_coord',
+            title: '感覺功能（痛覺／輕觸覺）與平衡協調',
+            methods: ['觸覺測試', '協調測試'],
+            tip: '以棉棒輕觸雙側上肢與下肢遠端，確認兩側感覺是否對稱有無麻木針刺感；請病患執行「指鼻測試（Finger-to-nose）」。',
+            normalRef: '正常值：四肢輕觸覺與痛覺雙側對稱無麻木，指鼻測試協調精準。',
+            normalText: '四肢感覺功能雙側對稱無麻木，指鼻協調測試正常。',
+            abnormalOptions: ['末梢麻木／針刺感（Paresthesia）', '單側感覺減退或喪失', '指鼻測試不協調／共濟失調', '嚴重頭暈／眩暈']
+          }
+        ]
+      },
+      {
+        id: 'peripheral_vascular',
+        number: 10,
+        title: '周邊血管與淋巴',
+        subtitle: '深層靜脈栓塞（DVT）警訊、下肢腿圍對稱性、靜脈曲張與淋巴結',
+        orderNote: '視診雙下肢膚色與腿圍對稱 → 觸診小腿溫度與壓痛 → 觸診腋下與腹股溝淋巴結',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>`,
+        items: [
+          {
+            id: 'pv_dvt_screen',
+            title: '下肢深層靜脈栓塞（DVT）與靜脈曲張篩檢',
+            methods: ['視診', '觸診'],
+            tip: '比較雙側小腿肚腿圍是否不對稱（差異 > 2 cm 需警覺）、有無單側紅腫發熱壓痛；避免用力擠壓疑似 DVT 小腿以防血栓脫落。',
+            normalRef: '正常值：雙下肢腿圍對稱、膚色正常、無單側紅腫熱痛或明顯靜脈曲張。',
+            normalText: '雙下肢對稱無單側紅腫熱痛，無 DVT 警訊或嚴重靜脈曲張。',
+            abnormalOptions: ['單側小腿紅腫熱痛（高度懷疑 DVT）', '雙側小腿圍不對稱（差異 > 2 cm）', '明顯下肢靜脈曲張', '間歇性跛行（周邊動脈阻塞病史）']
+          },
+          {
+            id: 'pv_lymph_nodes',
+            title: '周邊淋巴結觸診（腋下／腹股溝）',
+            methods: ['視診', '觸診'],
+            tip: '以指腹輕柔畫圈觸診，正常淋巴結通常觸摸不到，或小於 1 cm、柔軟可移動且無壓痛。',
+            normalRef: '正常值：腋下及腹股溝淋巴結無腫大、無壓痛或硬塊。',
+            normalText: '腋下及腹股溝淋巴結無腫大或壓痛。',
+            abnormalOptions: ['淋巴結腫大（> 1 cm）', '淋巴結觸診堅硬固定', '淋巴結局部壓痛紅熱']
+          }
+        ]
+      },
+      {
+        id: 'psychosocial_safety',
+        number: 11,
+        title: '心理社會與安全風險',
+        subtitle: '情緒睡眠、跌倒風險（Morse）、壓傷風險（Braden）、管路安全與支持系統',
+        orderNote: '開放式晤談情緒與家庭支持 → 完成跌倒與壓傷風險篩檢 → 檢視床欄、叫人鈴與管路固定安全',
+        isCriticalOrder: false,
+        iconSvg: `<svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`,
+        items: [
+          {
+            id: 'ps_emotion_sleep',
+            title: '情緒狀態、溝通配合度與睡眠品質',
+            methods: ['晤談', '視診'],
+            tip: '觀察眼神接觸、對住院或病情的焦慮憂鬱反應、夜間睡眠是否中斷或出現日落症候群。',
+            normalRef: '正常值：情緒平穩配合治療、能有效表達需求、睡眠品質尚可。',
+            normalText: '情緒平穩配合治療，溝通順暢，睡眠品質尚可。',
+            abnormalOptions: ['明顯焦慮／緊張不安', '情緒低落／憂鬱傾向', '躁動不配合／拒絕治療', '失眠／睡眠中斷', '夜間譫妄（日落症候群）']
+          },
+          {
+            id: 'ps_fall_braden',
+            title: '跌倒風險（Morse）與壓傷風險（Braden）',
+            methods: ['量表篩檢', '環境檢視'],
+            tip: '評估近 3 個月跌倒史、步態、點滴管路與頭暈藥物（Morse ≥ 45 為高危險）；評估感覺、潮濕、活動力與營養（Braden ≤ 12 為高危險）。',
+            normalRef: '正常值：低跌倒與低壓傷風險；病床已降至最低、雙側床欄拉起、叫人鈴置於隨手可及處。',
+            normalText: '已完成跌倒與壓傷風險篩檢，床欄拉起、叫人鈴置於可及處。',
+            abnormalOptions: ['跌倒高危險群（Morse ≥ 45 分，需掛警示牌）', '壓傷高危險群（Braden ≤ 12 分，需每 2 小時翻身）', '有管路自拔風險', '曾發生跌倒或滑落事件']
+          },
+          {
+            id: 'ps_support_system',
+            title: '主要照顧者與家庭支持系統',
+            methods: ['晤談'],
+            tip: '確認目前陪伴者（家屬／看護）、緊急聯絡人是否暢通、出院後居家照護資源需求。',
+            normalRef: '正常值：家屬支持系統良好，聯絡方式清楚，照護配合度佳。',
+            normalText: '家庭與主要照顧者支持系統良好，溝通聯繫順暢。',
+            abnormalOptions: ['獨居／缺乏主要照顧者', '照顧者疲憊或衛教理解困難', '經濟或出院安置需社工／出院準備服務介入']
+          }
+        ]
+      }
+    ];
+
+    /**
+     * 應用程式狀態（僅存於記憶體，不寫入 localStorage 或後端，確保零個資留存）
+     * records[itemId] = {
+     *   status: 'normal' | 'abnormal',
+     *   selectedAbnormals: string[],
+     *   note: string
+     * }
+     */
+    const appState = {
+      currentView: 'home', // 'home' | 'detail'
+      activeSystemId: null,
+      searchQuery: '',
+      records: {},
+      summaryFormat: 'system' // 'system' | 'sbar'
+    };
+
+    // 初始化渲染
+    document.addEventListener('DOMContentLoaded', () => {
+      renderSystemsGrid();
+      updateRecordedBadge();
+    });
+
+    /**
+     * 渲染首頁 11 大系統卡片網格（無進度條，僅在已紀錄項目時顯示低調小標記）
+     */
+    function renderSystemsGrid() {
+      const grid = document.getElementById('systemsGrid');
+      grid.innerHTML = ASSESSMENT_SYSTEMS.map(sys => {
+        const recordedCount = sys.items.filter(item => appState.records[item.id]).length;
+        const hasAbnormal = sys.items.some(item => appState.records[item.id]?.status === 'abnormal');
+
+        let statusPill = '';
+        if (recordedCount > 0) {
+          if (hasAbnormal) {
+            statusPill = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">已記 ${recordedCount} 項（含異常）</span>`;
+          } else {
+            statusPill = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-teal-100 text-teal-800">已記 ${recordedCount} 項</span>`;
+          }
+        }
+
+        return `
+          <button
+            onclick="openSystem('${sys.id}')"
+            class="group text-left bg-white hover:bg-teal-50/40 active:scale-[0.99] rounded-2xl p-4 border border-slate-200 hover:border-teal-500 shadow-xs hover:shadow-md transition-all flex flex-col justify-between gap-3"
+          >
+            <div class="flex items-start justify-between gap-3 w-full">
+              <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-teal-50 group-hover:bg-teal-600 text-teal-700 group-hover:text-white flex items-center justify-center shrink-0 transition-colors">
+                  ${sys.iconSvg}
+                </div>
+                <div>
+                  <span class="text-xs font-bold text-teal-700 block">系統 ${sys.number}</span>
+                  <h3 class="text-base font-bold text-slate-900 group-hover:text-teal-900 leading-snug">${sys.title}</h3>
+                </div>
+              </div>
+              <svg class="w-5 h-5 text-slate-300 group-hover:text-teal-600 group-hover:translate-x-0.5 transition-all shrink-0 mt-1" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </div>
+
+            <p class="text-xs text-slate-500 line-clamp-2 leading-relaxed">${sys.subtitle}</p>
+
+            <div class="flex items-center justify-between pt-1 border-t border-slate-100 w-full">
+              <span class="text-xs font-medium text-slate-400">共 ${sys.items.length} 個評估項目</span>
+              ${statusPill || '<span class="text-xs font-medium text-teal-600 opacity-80 group-hover:opacity-100">點入查核 →</span>'}
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    /**
+     * 進入指定系統詳情頁
+     */
+    function openSystem(systemId, highlightItemId = null) {
+      const sysIndex = ASSESSMENT_SYSTEMS.findIndex(s => s.id === systemId);
+      if (sysIndex === -1) return;
+
+      const sys = ASSESSMENT_SYSTEMS[sysIndex];
+      appState.currentView = 'detail';
+      appState.activeSystemId = systemId;
+
+      // 切換視圖顯示
+      document.getElementById('homeView').classList.add('hidden');
+      document.getElementById('detailView').classList.remove('hidden');
+      const headerBackBtn = document.getElementById('headerBackBtn');
+      headerBackBtn.classList.remove('hidden');
+      headerBackBtn.classList.add('inline-flex');
+
+      // 填入系統標頭資訊
+      document.getElementById('detailSystemIcon').innerHTML = sys.iconSvg;
+      document.getElementById('detailSystemNumber').textContent = `系統 ${sys.number} / 11`;
+      document.getElementById('detailSystemTitle').textContent = sys.title;
+      document.getElementById('detailSystemSubtitle').textContent = sys.subtitle;
+      document.getElementById('detailOrderText').textContent = sys.orderNote;
+
+      // 針對腹部等有嚴格順序禁忌的系統加強醒目視覺
+      const orderAlertBox = document.getElementById('orderAlertBox');
+      if (sys.isCriticalOrder) {
+        orderAlertBox.className = 'rounded-xl p-3.5 bg-amber-50 border border-amber-300 flex items-start gap-2.5';
+        orderAlertBox.querySelector('svg').classList.replace('text-teal-700', 'text-amber-700');
+        orderAlertBox.querySelector('span').classList.replace('text-teal-800', 'text-amber-800');
+        document.getElementById('detailOrderText').classList.replace('text-teal-950', 'text-amber-950');
+      } else {
+        orderAlertBox.className = 'rounded-xl p-3.5 bg-teal-50/90 border border-teal-200 flex items-start gap-2.5';
+        orderAlertBox.querySelector('svg').classList.replace('text-amber-700', 'text-teal-700');
+        orderAlertBox.querySelector('span').classList.replace('text-amber-800', 'text-teal-800');
+        document.getElementById('detailOrderText').classList.replace('text-amber-950', 'text-teal-950');
+      }
+
+      // 更新上下系統按鈕狀態
+      document.getElementById('prevSystemBtn').disabled = sysIndex === 0;
+      document.getElementById('prevSystemBtn').classList.toggle('opacity-40', sysIndex === 0);
+      document.getElementById('nextSystemBtn').disabled = sysIndex === ASSESSMENT_SYSTEMS.length - 1;
+      document.getElementById('nextSystemBtn').classList.toggle('opacity-40', sysIndex === ASSESSMENT_SYSTEMS.length - 1);
+
+      // 渲染評估項目卡片
+      renderSystemItems(sys);
+
+      // 捲動至頂部或指定搜尋項目
+      if (highlightItemId) {
+        setTimeout(() => {
+          const targetEl = document.getElementById(`card_${highlightItemId}`);
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.classList.add('ring-2', 'ring-teal-500');
+            setTimeout(() => targetEl.classList.remove('ring-2', 'ring-teal-500'), 1800);
+          }
+        }, 60);
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }
+
+    /**
+     * 渲染單一系統內的所有評估項目卡片
+     */
+    function renderSystemItems(sys) {
+      const container = document.getElementById('detailItemsList');
+      container.innerHTML = sys.items.map(item => renderItemCardHtml(item)).join('');
+    }
+
+    /**
+     * 產生單張評估項目卡片 HTML（支援正常一鍵帶入、異常展開多選與備註）
+     */
+    function renderItemCardHtml(item, showSystemTag = null) {
+      const rec = appState.records[item.id] || null;
+      const isNormal = rec?.status === 'normal';
+      const isAbnormal = rec?.status === 'abnormal';
+
+      // 手法標籤
+      const methodBadges = item.methods.map(m =>
+        `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-200/80">${m}</span>`
+      ).join('');
+
+      // 卡片外框狀態色
+      let cardBorderClass = 'border-slate-200 bg-white';
+      if (isNormal) cardBorderClass = 'border-teal-400 bg-teal-50/20';
+      if (isAbnormal) cardBorderClass = 'border-amber-400 bg-amber-50/20';
+
+      // 異常細項勾選按鈕
+      const abnormalChipsHtml = item.abnormalOptions.map(opt => {
+        const checked = rec?.selectedAbnormals?.includes(opt);
+        return `
+          <button
+            type="button"
+            onclick="toggleAbnormalOption('${item.id}', '${opt.replace(/'/g, "\\'")}')"
+            class="px-3 py-2 rounded-xl text-xs font-medium text-left border transition flex items-center gap-1.5 ${
+              checked
+                ? 'bg-amber-600 text-white border-amber-600 shadow-xs'
+                : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
+            }"
+          >
+            <span class="w-3.5 h-3.5 rounded-sm border flex items-center justify-center shrink-0 ${
+              checked ? 'border-white bg-white/20' : 'border-slate-300'
+            }">
+              ${checked ? '✓' : ''}
+            </span>
+            <span>${opt}</span>
+          </button>
+        `;
+      }).join('');
+
+      return `
+        <article id="card_${item.id}" class="rounded-2xl p-4 sm:p-5 border ${cardBorderClass} shadow-xs transition-all space-y-3.5">
+          <!-- 標題與手法標籤 -->
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="space-y-1">
+              ${showSystemTag ? `<span class="inline-block text-xs font-bold text-teal-700 bg-teal-50 px-2 py-0.5 rounded-md mb-1">${showSystemTag}</span>` : ''}
+              <h3 class="text-base sm:text-lg font-bold text-slate-900">${item.title}</h3>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${methodBadges}
+            </div>
+          </div>
+
+          <!-- 執行重點與正常參考值臨床小抄（直接整合，免點擊即可快速掃讀） -->
+          <div class="rounded-xl bg-slate-50 p-3.5 border border-slate-200/70 space-y-1.5 text-sm">
+            <p class="text-slate-700 leading-relaxed">
+              <span class="font-semibold text-slate-900">執行重點：</span>${item.tip}
+            </p>
+            <p class="text-teal-800 font-medium leading-relaxed">
+              <span class="font-bold">參考標準：</span>${item.normalRef}
+            </p>
+          </div>
+
+          <!-- 快速狀態切換按鈕列（正常 / 異常，可隨時取消點選） -->
+          <div class="grid grid-cols-2 gap-2.5 pt-0.5">
+            <button
+              type="button"
+              onclick="setItemStatus('${item.id}', 'normal')"
+              class="py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 border transition ${
+                isNormal
+                  ? 'bg-teal-600 text-white border-teal-600 shadow-sm'
+                  : 'bg-white hover:bg-teal-50 text-slate-700 border-slate-200'
+              }"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+              </svg>
+              <span>正常（一鍵帶入）</span>
+            </button>
+
+            <button
+              type="button"
+              onclick="setItemStatus('${item.id}', 'abnormal')"
+              class="py-3 px-4 rounded-xl font-semibold text-sm flex items-center justify-center gap-2 border transition ${
+                isAbnormal
+                  ? 'bg-amber-600 text-white border-amber-600 shadow-sm'
+                  : 'bg-white hover:bg-amber-50 text-slate-700 border-slate-200'
+              }"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span>異常（展開細項）</span>
+            </button>
+          </div>
+
+          <!-- 狀態為「正常」時顯示預帶入的紀錄文字（亦可補充數值） -->
+          ${
+            isNormal
+              ? `
+                <div class="rounded-xl bg-teal-50/80 border border-teal-200 p-3 space-y-2">
+                  <div class="flex items-center justify-between text-xs text-teal-800">
+                    <span class="font-semibold">已帶入正常描述（再點一次「正常」可取消勾選）</span>
+                  </div>
+                  <p class="text-sm text-teal-950 font-medium">「${item.normalText}」</p>
+                  <input
+                    type="text"
+                    value="${escapeHtml(rec.note || '')}"
+                    oninput="updateItemNote('${item.id}', this.value)"
+                    placeholder="選填補充數值或備註（例如：T 36.8°C, BP 118/76 mmHg）..."
+                    class="w-full px-3 py-2 rounded-lg bg-white border border-teal-200 text-sm text-slate-800 placeholder-slate-400 focus:outline-none focus:border-teal-600"
+                  />
+                </div>
+              `
+              : ''
+          }
+
+          <!-- 狀態為「異常」時展開細部異常多選與自訂備註框 -->
+          ${
+            isAbnormal
+              ? `
+                <div class="rounded-xl bg-amber-50/80 border border-amber-200 p-3.5 space-y-3">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-900">請點選觀察到的異常徵象（可複選）：</span>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    ${abnormalChipsHtml}
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-amber-900 mb-1">部位／數值／臨床處置備註：</label>
+                    <input
+                      type="text"
+                      value="${escapeHtml(rec.note || '')}"
+                      oninput="updateItemNote('${item.id}', this.value)"
+                      placeholder="例如：右下肺葉聽見濕囉音、已通知值班醫師並協助半坐臥..."
+                      class="w-full px-3 py-2.5 rounded-xl bg-white border border-amber-300 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-amber-600"
+                    />
+                  </div>
+                </div>
+              `
+              : ''
+          }
+        </article>
+      `;
+    }
+
+    /**
+     * 切換單一項目的狀態（再點一次已選狀態則取消勾選，完全無強迫感）
+     */
+    function setItemStatus(itemId, status) {
+      const existing = appState.records[itemId];
+      if (existing && existing.status === status) {
+        delete appState.records[itemId];
+      } else {
+        appState.records[itemId] = {
+          status,
+          selectedAbnormals: existing?.selectedAbnormals || [],
+          note: existing?.note || ''
+        };
+      }
+
+      refreshCurrentView();
+      updateRecordedBadge();
+    }
+
+    /**
+     * 切換異常細項標籤
+     */
+    function toggleAbnormalOption(itemId, optionText) {
+      if (!appState.records[itemId]) {
+        appState.records[itemId] = { status: 'abnormal', selectedAbnormals: [], note: '' };
+      }
+      const list = appState.records[itemId].selectedAbnormals;
+      const idx = list.indexOf(optionText);
+      if (idx > -1) {
+        list.splice(idx, 1);
+      } else {
+        list.push(optionText);
+      }
+      refreshCurrentView();
+      updateRecordedBadge();
+    }
+
+    /**
+     * 更新備註文字
+     */
+    function updateItemNote(itemId, noteValue) {
+      if (appState.records[itemId]) {
+        appState.records[itemId].note = noteValue;
+      }
+    }
+
+    /**
+     * 依據目前所在頁面重新渲染項目列表
+     */
+    function refreshCurrentView() {
+      if (appState.currentView === 'detail' && appState.activeSystemId) {
+        const sys = ASSESSMENT_SYSTEMS.find(s => s.id === appState.activeSystemId);
+        if (sys) renderSystemItems(sys);
+      } else if (appState.currentView === 'home') {
+        renderSystemsGrid();
+        if (appState.searchQuery.trim()) {
+          handleSearch(appState.searchQuery);
+        }
+      }
+    }
+
+    /**
+     * 返回首頁 11 大系統總覽
+     */
+    function goHome() {
+      appState.currentView = 'home';
+      appState.activeSystemId = null;
+
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('homeView').classList.remove('hidden');
+      const headerBackBtn = document.getElementById('headerBackBtn');
+      headerBackBtn.classList.add('hidden');
+      headerBackBtn.classList.remove('inline-flex');
+
+      renderSystemsGrid();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    /**
+     * 在系統內頁切換上一個／下一個系統
+     */
+    function navigateSystem(delta) {
+      const currentIdx = ASSESSMENT_SYSTEMS.findIndex(s => s.id === appState.activeSystemId);
+      const nextIdx = currentIdx + delta;
+      if (nextIdx >= 0 && nextIdx < ASSESSMENT_SYSTEMS.length) {
+        openSystem(ASSESSMENT_SYSTEMS[nextIdx].id);
+      }
+    }
+
+    /**
+     * 首頁即時關鍵字搜尋（可同時搜尋系統名稱與所有細部評估項目）
+     */
+    function handleSearch(rawQuery) {
+      appState.searchQuery = rawQuery;
+      const query = rawQuery.trim().toLowerCase();
+      const clearBtn = document.getElementById('clearSearchBtn');
+      const resultsContainer = document.getElementById('searchResultsContainer');
+      const systemsGridContainer = document.getElementById('systemsGridContainer');
+
+      if (!query) {
+        clearBtn.classList.add('hidden');
+        resultsContainer.classList.add('hidden');
+        systemsGridContainer.classList.remove('hidden');
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+      resultsContainer.classList.remove('hidden');
+      systemsGridContainer.classList.add('hidden');
+
+      const matchedItems = [];
+      ASSESSMENT_SYSTEMS.forEach(sys => {
+        const sysMatches = sys.title.toLowerCase().includes(query) || sys.subtitle.toLowerCase().includes(query);
+        sys.items.forEach(item => {
+          const itemText = `${item.title} ${item.tip} ${item.normalRef} ${item.abnormalOptions.join(' ')}`.toLowerCase();
+          if (sysMatches || itemText.includes(query)) {
+            matchedItems.push({ system: sys, item });
+          }
+        });
+      });
+
+      const titleEl = document.getElementById('searchResultTitle');
+      const listEl = document.getElementById('searchResultsList');
+
+      if (matchedItems.length === 0) {
+        titleEl.textContent = `找不到與「${rawQuery}」相符的評估項目`;
+        listEl.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 text-center border border-slate-200 space-y-2">
+            <p class="text-slate-600 font-medium">沒有找到相關關鍵字</p>
+            <p class="text-xs text-slate-400">試試輸入其他臨床詞彙，例如：肺音、GCS、水腫、腸蠕動、瞳孔、壓傷</p>
+          </div>
+        `;
+        return;
+      }
+
+      titleEl.textContent = `找到 ${matchedItems.length} 個相關評估項目（可直接操作或點進所屬系統）`;
+      listEl.innerHTML = matchedItems.map(({ system, item }) => {
+        return `
+          <div class="space-y-1">
+            <div class="flex justify-end px-1">
+              <button
+                onclick="openSystem('${system.id}', '${item.id}')"
+                class="text-xs font-semibold text-teal-700 hover:text-teal-900 hover:underline"
+              >
+                前往「系統 ${system.number}：${system.title}」完整頁面 →
+              </button>
+            </div>
+            ${renderItemCardHtml(item, `系統 ${system.number}・${system.title}`)}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function quickSearch(keyword) {
+      const input = document.getElementById('searchInput');
+      input.value = keyword;
+      handleSearch(keyword);
+    }
+
+    function clearSearch() {
+      const input = document.getElementById('searchInput');
+      input.value = '';
+      handleSearch('');
+    }
+
+    /**
+     * 更新頂部與底部按鈕的已紀錄數量徽章
+     */
+    function updateRecordedBadge() {
+      const count = Object.keys(appState.records).length;
+      const badges = [
+        document.getElementById('recordedBadge'),
+        document.getElementById('mobileRecordedBadge')
+      ];
+      badges.forEach(badge => {
+        if (!badge) return;
+        if (count > 0) {
+          badge.textContent = count;
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      });
+    }
+
+    /**
+     * 開啟「生成評估摘要」彈窗
+     */
+    function openSummaryModal() {
+      document.getElementById('confirmClearBar').classList.add('hidden');
+      generateSummaryText();
+      document.getElementById('summaryModal').classList.remove('hidden');
+    }
+
+    function closeSummaryModal() {
+      document.getElementById('summaryModal').classList.add('hidden');
+    }
+
+    function handleModalBackdropClick(e) {
+      if (e.target.id === 'summaryModal') {
+        closeSummaryModal();
+      }
+    }
+
+    /**
+     * 切換摘要格式（依身體系統條列 vs SBAR 交班格式）
+     */
+    function switchSummaryFormat(format) {
+      appState.summaryFormat = format;
+      const tabSystem = document.getElementById('tabSystemNote');
+      const tabSbar = document.getElementById('tabSbarNote');
+
+      if (format === 'system') {
+        tabSystem.className = 'px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-teal-600 text-teal-700 bg-white transition';
+        tabSbar.className = 'px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+      } else {
+        tabSbar.className = 'px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-teal-600 text-teal-700 bg-white transition';
+        tabSystem.className = 'px-3.5 py-2 rounded-t-xl text-sm font-semibold border-b-2 border-transparent text-slate-500 hover:text-slate-700 transition';
+      }
+      generateSummaryText();
+    }
+
+    /**
+     * 自動彙整已點選項目，生成結構化繁體中文臨床紀錄草稿
+     */
+    function generateSummaryText() {
+      const textarea = document.getElementById('summaryTextarea');
+      const recordedEntries = [];
+
+      ASSESSMENT_SYSTEMS.forEach(sys => {
+        const sysItems = [];
+        sys.items.forEach(item => {
+          const rec = appState.records[item.id];
+          if (!rec) return;
+
+          if (rec.status === 'normal') {
+            const noteSuffix = rec.note?.trim() ? `（補充：${rec.note.trim()}）` : '';
+            sysItems.push({
+              isAbnormal: false,
+              title: item.title,
+              text: `${rec.note ? item.normalText.replace(/。$/, '') : item.normalText}${noteSuffix}`
+            });
+          } else if (rec.status === 'abnormal') {
+            const abnormalsStr = rec.selectedAbnormals.length > 0
+              ? rec.selectedAbnormals.join('、')
+              : '發現異常（未細選標籤）';
+            const noteSuffix = rec.note?.trim() ? `；備註：${rec.note.trim()}` : '';
+            sysItems.push({
+              isAbnormal: true,
+              title: item.title,
+              text: `【異常】${abnormalsStr}${noteSuffix}`
+            });
+          }
+        });
+
+        if (sysItems.length > 0) {
+          recordedEntries.push({ system: sys, items: sysItems });
+        }
+      });
+
+      if (recordedEntries.length === 0) {
+        textarea.value = '目前尚未點選任何「正常」或「異常」評估項目。\n\n操作提示：請至任一身體系統中點選評估項目的「正常」或「異常」按鈕，系統會自動在此為您彙整成護理紀錄與 SBAR 交班草稿（未點選的項目會自動略過）。';
+        return;
+      }
+
+      const now = new Date();
+      const timeStr = `${now.getFullYear()}/${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      if (appState.summaryFormat === 'system') {
+        const lines = [`【身體評估護理紀錄草稿】時間：${timeStr}`, ''];
+        recordedEntries.forEach(({ system, items }) => {
+          lines.push(`■ ${system.number}. ${system.title}`);
+          items.forEach(entry => {
+            lines.push(`  - ${entry.title}：${entry.text}`);
+          });
+          lines.push('');
+        });
+        textarea.value = lines.join('\n').trim();
+      } else {
+        // SBAR 交班格式彙整
+        const abnormalList = [];
+        const normalList = [];
+
+        recordedEntries.forEach(({ system, items }) => {
+          items.forEach(entry => {
+            if (entry.isAbnormal) {
+              abnormalList.push(`• [${system.title}] ${entry.title}：${entry.text.replace('【異常】', '')}`);
+            } else {
+              normalList.push(`• [${system.title}] ${entry.title}：${entry.text}`);
+            }
+          });
+        });
+
+        const sbarLines = [
+          `【SBAR 身體評估交班草稿】時間：${timeStr}`,
+          '',
+          '【S - Situation 現況】',
+          abnormalList.length > 0
+            ? '已完成床邊系統身體評估，發現以下需關注之異常項目：'
+            : '已完成床邊系統身體評估，目前所評估之系統項目皆屬穩定正常。',
+          '',
+          '【B - Background 背景】',
+          '（可依需要補充診斷、手術日或主要管路資訊）',
+          '',
+          '【A - Assessment 評估發現】',
+          abnormalList.length > 0 ? '▼ 異常重點：' : '▼ 評估摘要：',
+          ...(abnormalList.length > 0 ? abnormalList : ['  無明顯異常發現。']),
+          ...(normalList.length > 0 ? ['', '▼ 其餘已評估正常項目：', ...normalList] : []),
+          '',
+          '【R - Recommendation 建議與追蹤】',
+          abnormalList.length > 0
+            ? '建議持續密切追蹤上述異常徵象變化，必要時回報醫療團隊處置。'
+            : '維持常規照護與生命徵象監測。'
+        ];
+        textarea.value = sbarLines.join('\n');
+      }
+    }
+
+    /**
+     * 一鍵複製摘要文字（使用 document.execCommand 確保在所有框架與手機環境皆可正常複製）
+     */
+    function copySummaryText() {
+      const textarea = document.getElementById('summaryTextarea');
+      textarea.select();
+      textarea.setSelectionRange(0, 99999);
+      try {
+        document.execCommand('copy');
+        showToast('已複製評估草稿至剪貼簿！');
+      } catch (err) {
+        showToast('請手動全選文字框內容進行複製');
+      }
+    }
+
+    /**
+     * 清除重來確認流程（不使用 window.confirm）
+     */
+    function askClearAll() {
+      document.getElementById('confirmClearBar').classList.remove('hidden');
+    }
+
+    function cancelClearAll() {
+      document.getElementById('confirmClearBar').classList.add('hidden');
+    }
+
+    function confirmClearAll() {
+      appState.records = {};
+      document.getElementById('confirmClearBar').classList.add('hidden');
+      updateRecordedBadge();
+      refreshCurrentView();
+      generateSummaryText();
+      showToast('已清除所有評估紀錄');
+    }
+
+    /**
+     * 顯示輕量 Toast 提示
+     */
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toastMessage');
+      document.getElementById('toastText').textContent = msg;
+      toast.classList.remove('opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2200);
+    }
+
+    /**
+     * HTML 字串跳脫保護
+     */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>
